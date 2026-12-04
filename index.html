@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POCKET AI PRO</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d18;color:#eaf0ff;
+ font-family:Arial,sans-serif;padding:20px
+}
+.container{max-width:950px;margin:auto}
+header{text-align:center;padding:20px}
+h1{color:#42d9ff;letter-spacing:2px}
+.subtitle{color:#8998b5}
+.card{
+ background:#121d30;border:1px solid #263750;
+ border-radius:14px;padding:20px;margin:16px 0
+}
+label{display:block;margin:14px 0 7px;color:#9eafc9}
+select,textarea,button{
+ width:100%;padding:13px;border-radius:8px;
+ border:1px solid #354963;background:#0b1424;
+ color:white;font-size:15px
+}
+textarea{min-height:130px;font-family:monospace}
+button{
+ background:#087fae;border:0;font-weight:bold;
+ cursor:pointer;margin-top:15px
+}
+button:hover{background:#079dcc}
+.signal{
+ text-align:center;padding:25px;border-radius:12px;
+ background:#0b1424;margin-top:15px
+}
+#signal{font-size:34px;font-weight:bold;color:#ffca55}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{background:#0b1424;padding:15px;border-radius:9px;text-align:center}
+.stat strong{display:block;color:#42d9ff;font-size:20px;margin-top:8px}
+.small{font-size:12px;color:#94a5bd;line-height:1.6}
+.warning{color:#ffca55}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+<h1>⚡ POCKET AI PRO</h1>
+<div class="subtitle">AI Trading Signal Analysis Dashboard</div>
+<p class="small">EMA 50 • RSI 14 • Awesome Oscillator</p>
+</header>
+
+<div class="card">
+<h2>Market Settings</h2>
+
+<label>Currency Pair</label>
+<select id="pair">
+<option>EUR/USD OTC</option>
+<option>GBP/USD OTC</option>
+<option>USD/JPY OTC</option>
+<option>AUD/USD OTC</option>
+<option>EUR/GBP OTC</option>
+<option>EUR/USD</option>
+</select>
+
+<label>Timeframe</label>
+<select id="timeframe">
+<option value="1 minute">1 Minute</option>
+</select>
+
+<label>Paste candle data (JSON)</label>
+<textarea id="candles" placeholder='Paste at least 60 candles here. Example format:
+[{"open":1.1,"high":1.2,"low":1.0,"close":1.15}, ...]'></textarea>
+
+<button onclick="analyze()">ANALYZE MARKET</button>
+</div>
+
+<div class="card">
+<h2>Trading Signal</h2>
+<div class="signal">
+<div id="signal">WAITING</div>
+<p id="explanation">Provide market candle data to begin analysis.</p>
+</div>
+</div>
+
+<div class="card">
+<h2>Indicator Results</h2>
+<div class="stats">
+<div class="stat">EMA 50<strong id="ema">--</strong></div>
+<div class="stat">RSI 14<strong id="rsi">--</strong></div>
+<div class="stat">AO<strong id="ao">--</strong></div>
+</div>
+<p id="trend" class="small">Trend: Awaiting analysis</p>
+<p id="agreement" class="small">Indicator agreement: --</p>
+</div>
+
+<div class="card">
+<h2>Analysis History</h2>
+<div id="history" class="small">No analysis yet.</div>
+</div>
+
+<p class="small warning">
+IMPORTANT: This dashboard does not execute trades.
+It requires valid market candle data. No live Pocket Option
+or OTC feed is connected yet. Never treat a signal as a
+guarantee of profit.
+</p>
+
+</div>
+
+<script>
+async function analyze(){
+ const button=document.querySelector("button");
+ const output=document.getElementById("signal");
+
+ let candles;
+ try{
+  candles=JSON.parse(document.getElementById("candles").value);
+  if(!Array.isArray(candles)||candles.length<60){
+   throw new Error("Please provide at least 60 candles.");
+  }
+ }catch(e){
+  output.textContent="INVALID DATA";
+  document.getElementById("explanation").textContent=e.message;
+  return;
+ }
+
+ button.disabled=true;
+ button.textContent="ANALYZING...";
+
+ try{
+  const response=await fetch("/.netlify/functions/analyze",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({candles})
+  });
+
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||"Analysis failed.");
+
+  output.textContent=data.signal;
+  output.style.color=data.signal==="CALL"?"#36e69b":
+   data.signal==="PUT"?"#ff6579":"#ffca55";
+
+  document.getElementById("explanation").textContent=data.explanation;
+  document.getElementById("ema").textContent=data.ema50.toFixed(5);
+  document.getElementById("rsi").textContent=data.rsi14.toFixed(2);
+  document.getElementById("ao").textContent=data.ao.toFixed(6);
+  document.getElementById("trend").textContent="Trend: "+data.trend;
+  document.getElementById("agreement").textContent=
+   "Indicator agreement: "+data.agreement+"% (not win probability)";
+
+  const history=document.getElementById("history");
+  const entry=document.createElement("p");
+  entry.textContent=new Date().toLocaleTimeString()+" — "+
+   document.getElementById("pair").value+" — "+data.signal;
+  history.prepend(entry);
+
+ }catch(e){
+  output.textContent="ERROR";
+  document.getElementById("explanation").textContent=e.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="ANALYZE MARKET";
+ }
+}
+</script>
+</body>
+</html>
